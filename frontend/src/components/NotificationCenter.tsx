@@ -22,33 +22,7 @@ interface Notification {
   read: boolean
 }
 
-// Mock notifications - in real app, this would come from a store/API
-const mockNotifications: Notification[] = [
-  {
-    id: '1',
-    type: 'success',
-    title: 'Diagnostics Complete',
-    message: 'All systems are running normally.',
-    timestamp: new Date(Date.now() - 5 * 60 * 1000), // 5 min ago
-    read: false,
-  },
-  {
-    id: '2',
-    type: 'info',
-    title: 'New Feature Available',
-    message: 'Check out the new workbench improvements.',
-    timestamp: new Date(Date.now() - 30 * 60 * 1000), // 30 min ago
-    read: false,
-  },
-  {
-    id: '3',
-    type: 'warning',
-    title: 'Token Expiring Soon',
-    message: 'Your access token will expire in 24 hours.',
-    timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000), // 2 hours ago
-    read: true,
-  },
-]
+const mockNotifications: Notification[] = []
 
 const typeConfig: Record<
   NotificationType,
@@ -140,7 +114,49 @@ function NotificationItem({
 }
 
 export function NotificationCenter() {
-  const [notifications, setNotifications] = React.useState(mockNotifications)
+  const [notifications, setNotifications] = React.useState<Notification[]>([])
+
+  React.useEffect(() => {
+    const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8001'
+    fetch(`${API_URL}/api/ai/workflows`, { cache: 'no-store' })
+      .then(r => r.json())
+      .then(data => {
+        const runs = data.workflowRuns ?? []
+        const notifs: Notification[] = []
+        const failed = runs.filter((r: {status: string}) => r.status === 'failed')
+        const running = runs.filter((r: {status: string}) => r.status === 'running')
+        const slow = runs.filter((r: {createdAt: string, updatedAt: string, status: string}) =>
+          r.status === 'completed' &&
+          (new Date(r.updatedAt).getTime() - new Date(r.createdAt).getTime()) / 1000 > 90
+        )
+        if (failed.length > 0) notifs.push({
+          id: 'failed', type: 'error',
+          title: `${failed.length} workflow${failed.length > 1 ? 's' : ''} failed`,
+          message: `${failed.map((r: {workflowName: string}) => r.workflowName).join(', ')} needs attention.`,
+          timestamp: new Date(), read: false,
+        })
+        if (running.length > 0) notifs.push({
+          id: 'running', type: 'info',
+          title: `${running.length} workflow${running.length > 1 ? 's' : ''} running`,
+          message: `${running[0].workflowName} is currently active.`,
+          timestamp: new Date(), read: false,
+        })
+        if (slow.length > 0) notifs.push({
+          id: 'slow', type: 'warning',
+          title: `${slow.length} slow run${slow.length > 1 ? 's' : ''} detected`,
+          message: 'Some workflows exceeded 90s. Check AI Insights.',
+          timestamp: new Date(), read: false,
+        })
+        if (notifs.length === 0) notifs.push({
+          id: 'healthy', type: 'success',
+          title: 'All systems healthy',
+          message: 'All workflows running normally.',
+          timestamp: new Date(), read: false,
+        })
+        setNotifications(notifs)
+      })
+      .catch(() => {})
+  }, [])
 
   const unreadCount = notifications.filter((n) => !n.read).length
 

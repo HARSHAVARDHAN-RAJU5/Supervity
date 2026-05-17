@@ -45,6 +45,11 @@
     "ANY": ["admin", "user"]
   },
 
+  "/api/ai/manager": {
+    "description": "AI Manager RAG chat",
+    "ANY": ["admin", "user"]
+  },
+
   "/api/documents/{document_id}": {
     "description": "Scenario 1: Ownership Check", "ANY": [ "admin", { "claims": { "sub": "{context.resource.owner_id}" } }]
   },

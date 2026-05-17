@@ -39,6 +39,7 @@ from .routers import (
     admin_router,
     audit_router,
     auth_router,
+    ai_router,
     examples_router,
     health_router,
     items_router,
@@ -154,6 +155,7 @@ api_router.include_router(items_router)
 # Authorization pattern examples
 api_router.include_router(examples_router)
 
+api_router.include_router(ai_router)
 
 # =============================================================================
 # FILE STORAGE ENDPOINTS (kept inline for path matching order)
